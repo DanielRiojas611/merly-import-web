@@ -24,6 +24,7 @@ export default async function AdminPage() {
         <a href="/admin/precios">Precios</a>
         <a href="/admin/contenido">Contenido</a>
         <a href="/admin/leads">Leads</a>
+        <a href="/admin/finanzas">Finanzas</a>
         <a href="/catalogo" target="_blank" rel="noreferrer">Vista publica</a>
         <form action="/api/admin/logout" method="post"><button type="submit">Cerrar sesion</button></form>
       </nav>
