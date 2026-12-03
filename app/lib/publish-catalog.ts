@@ -1,9 +1,12 @@
+import { mariaEnabled } from "./mariadb-client";
 import { BlobNotFoundError, BlobPreconditionFailedError, head, put } from "@vercel/blob";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { getDatabasePublishedCatalog } from "./neon-catalog";
 import { CATALOG_SNAPSHOT_PATH, CATALOG_SNAPSHOT_TAG, CATALOG_SNAPSHOT_URL } from "./published-catalog";
 
 export async function publishCatalogSnapshot() {
+  // Do not allow the new storage path to overwrite the shared public snapshot until certified.
+  if (mariaEnabled()) throw new Error("MARIA_PUBLICATION_NOT_CERTIFIED");
   const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
   if (!token) throw new Error("BLOB_STORAGE_NOT_CONFIGURED");
   for (let attempt = 0; attempt < 3; attempt++) {

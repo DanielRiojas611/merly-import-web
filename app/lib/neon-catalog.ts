@@ -1,3 +1,4 @@
+import { mariaEnabled, mariaConfigured, readMariaCatalog, type MariaProduct } from "./mariadb-client";
 import { readPublishedCatalog } from "./published-catalog";
 import { neon } from "@neondatabase/serverless";
 import type { Product, ProductSalesUnit, ProductTier } from "../catalogo/products";
@@ -74,7 +75,31 @@ const rankedProducts = `WITH ranked AS (
     AND lower(concat_ws(' ', p.name, p.description, p.presentation)) NOT LIKE '%pendiente de confirmar%'
 )`;
 
-export function isCatalogDatabaseConfigured() { return Boolean(process.env.DATABASE_URL?.trim()); }
+
+// Keep ranking on raw fields, before the existing public normalization.
+function rawCompare(a:string,b:string) { return a < b ? -1 : a > b ? 1 : 0; }
+function mariaDuplicateKey(p:MariaProduct) {
+  return JSON.stringify([p.brand.trim().toUpperCase().replace(/\s+(33|34)$/, ""),p.name.trim().toLowerCase(),p.presentation.trim().toLowerCase()]);
+}
+function placeholderRank(p:MariaProduct) { return Number(!p.imageUrl || p.imageUrl === "/products/product-placeholder.svg"); }
+function rankCompare(a:MariaProduct,b:MariaProduct) {
+ return Number(b.isFeatured)-Number(a.isFeatured) || placeholderRank(a)-placeholderRank(b) || a.sortOrder-b.sortOrder || rawCompare(b.updatedAt,a.updatedAt) || rawCompare(a.id,b.id);
+}
+async function getMariaPublishedCatalog():Promise<Product[]> {
+ const unique=new Map<string,MariaProduct>();
+ for(const p of await readMariaCatalog()){
+   const copy=[p.name,p.description,p.presentation].filter(x=>x!==null).join(" ").toLowerCase();
+   if(!p.isActive || copy.includes("por confirmar") || copy.includes("pendiente de confirmar")) continue;
+   const key=mariaDuplicateKey(p), previous=unique.get(key);
+   if(!previous || rankCompare(p,previous)<0) unique.set(key,p);
+ }
+ const rows=[...unique.values()].sort((a,b)=>Number(b.isFeatured)-Number(a.isFeatured)||a.sortOrder-b.sortOrder||rawCompare(a.brand,b.brand)||rawCompare(a.name,b.name)||rawCompare(a.id,b.id));
+ const products=rows.map(p=>mapRow({...p,image:p.imageUrl})).filter((p):p is Product=>Boolean(p));
+ if(products.length!==rows.length) throw new Error("CATALOG_SNAPSHOT_INCOMPLETE");
+ return products;
+}
+
+export function isCatalogDatabaseConfigured() { return mariaEnabled() ? mariaConfigured() : Boolean(process.env.DATABASE_URL?.trim()); }
 export function catalogDatabaseErrorCode(error: unknown) {
   const message = error instanceof Error ? error.message : "";
   if (/exceeded.*quota|quota.*exceeded|HTTP status 402/i.test(message)) return "quota-exceeded";
@@ -87,10 +112,10 @@ export async function getCatalogCategories(): Promise<string[] | null> {
   return [...new Set((await readPublishedCatalog()).map(p => normalizeCategory(p.category)).filter(Boolean))].sort((a, b) => a.localeCompare(b, "es"));
 }
 export async function getPublishedProductsPage({ limit = 24, offset = 0, query = "", filter = "Todos", databaseOnly = false }: { limit?: number; offset?: number; query?: string; filter?: CatalogFilter | string; databaseOnly?: boolean } = {}): Promise<CatalogPage | null> {
-  if (!databaseOnly) {
+  if (!databaseOnly || mariaEnabled()) {
     const term = comparableText(query).slice(0, 100);
     const chosen = normalizeFilter(filter);
-    const products = (await readPublishedCatalog()).filter(p => (!term || comparableText(`${p.brand} ${p.name} ${p.description ?? ""} ${p.presentation} ${p.category}`).includes(term)) && (chosen === "Todos" || (chosen === "Marcas propias" ? p.ownBrand : comparableText(p.category) === comparableText(chosen))));
+    const products = (await (databaseOnly ? getMariaPublishedCatalog() : readPublishedCatalog())).filter(p => (!term || comparableText(`${p.brand} ${p.name} ${p.description ?? ""} ${p.presentation} ${p.category}`).includes(term)) && (chosen === "Todos" || (chosen === "Marcas propias" ? p.ownBrand : comparableText(p.category) === comparableText(chosen))));
     return { products: products.slice(normalizeOffset(offset), normalizeOffset(offset) + normalizeLimit(limit)), total: products.length };
   }
   const url = connectionString();
@@ -112,6 +137,7 @@ export async function getPublishedProductsPage({ limit = 24, offset = 0, query =
   return { products: rows.map(mapRow).filter((product): product is Product => Boolean(product)), total: rows.length ? Number(rows[0].total) || 0 : 0 };
 }
 export async function getDatabasePublishedCatalog(): Promise<Product[]> {
+  if (mariaEnabled()) return getMariaPublishedCatalog();
   const url = connectionString();
   if (!url) throw new Error("CATALOG_DATABASE_UNAVAILABLE");
   const rows = await withTimeout(neon(url).query(
@@ -132,6 +158,11 @@ export async function getFeaturedProducts(limit = 5): Promise<Product[] | null> 
   return [...await readPublishedCatalog()].sort((a,b) => Number(Boolean(b.isFeatured)) - Number(Boolean(a.isFeatured)) || Number(b.ownBrand) - Number(a.ownBrand) || (a.sortOrder ?? 0) - (b.sortOrder ?? 0) || a.brand.localeCompare(b.brand, "es") || a.name.localeCompare(b.name, "es")).slice(0, Math.min(12, Math.max(1, Math.trunc(limit))));
 }
 export async function pingCatalogDatabase() {
+  if (mariaEnabled()) {
+    if (!mariaConfigured()) return { configured: false, reachable: false } as const;
+    await readMariaCatalog();
+    return { configured: true, reachable: true } as const;
+  }
   const url = connectionString();
   if (!url) return { configured: false, reachable: false } as const;
   await withTimeout(neon(url)`SELECT 1`, 4_000);
