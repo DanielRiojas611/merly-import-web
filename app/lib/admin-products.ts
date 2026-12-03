@@ -1,3 +1,4 @@
+import { mariaEnabled, mariaAdmin } from "./mariadb-client";
 import { neon } from "@neondatabase/serverless";
 
 export type ProductImageStatus = "pending" | "recovered" | "approved";
@@ -47,6 +48,7 @@ export type ProductAuditEntry = {
 };
 
 function db() {
+  if (mariaEnabled()) throw new Error("MARIA_OPERATION_NOT_MIGRATED");
   const url = process.env.DATABASE_URL?.trim();
   if (!url) throw new Error("DATABASE_URL_MISSING");
   return neon(url);
@@ -98,17 +100,20 @@ export function productSalesUnit(presentation: string): ProductSalesUnit {
 }
 
 export async function listAdminProducts(): Promise<AdminProductInput[]> {
+  if(mariaEnabled()) return mariaAdmin<AdminProductInput[]>("list");
   const rows = await db().query(`SELECT ${selectColumns} FROM products ORDER BY sort_order, brand, name, id`);
   return rows as unknown as AdminProductInput[];
 }
 
 export async function getAdminProduct(id: string): Promise<AdminProductInput | null> {
+  if(mariaEnabled()) return mariaAdmin<AdminProductInput | null>("get",{id});
   const rows = await db().query(`SELECT ${selectColumns} FROM products WHERE id=$1 LIMIT 1`, [id]);
   return (rows[0] as unknown as AdminProductInput | undefined) ?? null;
 }
 
 export async function getAdminProductsByIds(ids: string[]): Promise<AdminProductInput[]> {
   if (!ids.length) return [];
+  if(mariaEnabled()){ const wanted=new Set(ids); return (await listAdminProducts()).filter(p=>wanted.has(p.id)); }
   const rows = await db().query(`SELECT ${selectColumns} FROM products WHERE id = ANY($1::text[])`, [ids]);
   return rows as unknown as AdminProductInput[];
 }
@@ -188,6 +193,7 @@ export async function writeProductAudit(productId: string, action: string, actor
 }
 
 export async function setAdminProductActive(id: string, isActive: boolean, actor = "admin") {
+  if(mariaEnabled()){await mariaAdmin<boolean>("active",{id,isActive,actor});return;}
   const before = await getAdminProduct(id);
   if (!before) throw new Error("PRODUCT_NOT_FOUND");
   await db().query(`UPDATE products SET is_active=$2, updated_at=NOW() WHERE id=$1`, [id, isActive]);
@@ -196,6 +202,7 @@ export async function setAdminProductActive(id: string, isActive: boolean, actor
 }
 
 export async function listProductHistory(id: string): Promise<ProductAuditEntry[]> {
+  if(mariaEnabled())return mariaAdmin<ProductAuditEntry[]>("history",{id});
   const rows = await db().query(
     `SELECT id, product_id AS "productId", action, actor,
        before_data AS "beforeData", after_data AS "afterData", created_at AS "createdAt"

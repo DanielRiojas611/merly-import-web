@@ -29,3 +29,16 @@ export async function readMariaCatalog():Promise<MariaProduct[]> {
  if(count!==data.tierCount) throw new Error("MARIA_INVALID_TIER_COUNT");
  return data.products;
 }
+
+export async function mariaAdmin<T>(action:string,params:Record<string,unknown>={}):Promise<T>{
+ const token=process.env.MERLY_MARIA_TOKEN?.trim();
+ const raw=process.env.MERLY_MARIA_ADMIN_URL?.trim();
+ if(!token||!raw) throw new Error("MARIA_ADMIN_CONFIG_MISSING");
+ const url=new URL(raw);
+ if(url.href!=="https://datos.merlyimport.com/api/merly_admin_qa.php") throw new Error("MARIA_ADMIN_URL_INVALID");
+ const response=await fetch(url,{method:"POST",headers:{"X-Merly-Token":token,"Content-Type":"application/json"},body:JSON.stringify({...params,action}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
+ const body=await response.json();
+ if(response.status===404 && body.code==="PRODUCT_NOT_FOUND") throw new Error("PRODUCT_NOT_FOUND");
+ if(!response.ok||body.ok!==true||body.environment!=="qa"||body.storage!=="mariadb"||!("data" in body)) throw new Error("MARIA_ADMIN_FAILED");
+ return body.data as T;
+}
