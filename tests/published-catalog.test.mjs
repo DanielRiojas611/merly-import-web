@@ -6,13 +6,13 @@ import ts from "typescript";
 const bundle = JSON.parse(await readFile(new URL("../app/catalogo/published-products.json", import.meta.url), "utf8"));
 async function load(path, dependencies = {}) {
   const code = ts.transpileModule(await readFile(new URL(`../${path}`, import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, resolveJsonModule: true } }).outputText;
-  const module = { exports: {} };
-  new Function("require", "module", "exports", code)(name => { if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`); return dependencies[name]; }, module, module.exports);
-  return module.exports;
+  const loaded = { exports: {} };
+  new Function("require", "module", "exports", code)(name => { if (!(name in dependencies)) throw new Error(`Unexpected dependency: ${name}`); return dependencies[name]; }, loaded, loaded.exports);
+  return loaded.exports;
 }
 const snapshot = await load("app/lib/published-catalog.ts", { "../catalogo/published-products.json": { default: bundle } });
 const utils = await load("app/lib/product-utils.ts");
-const catalog = await load("app/lib/neon-catalog.ts", { "./published-catalog": snapshot, "./product-utils": utils, "@neondatabase/serverless": { neon() { throw new Error("Public browsing must not connect to Neon"); } } });
+const catalog = await load("app/lib/neon-catalog.ts", { "./published-catalog": snapshot, "./product-utils": utils, "./mariadb-client": { mariaEnabled: () => false, mariaConfigured: () => false }, "@neondatabase/serverless": { neon() { throw new Error("Public browsing must not connect to Neon"); } } });
 
 test("public browsing keeps all 170 verified products when both storage and Neon are unavailable", async () => {
   const previousFetch = global.fetch;
@@ -48,5 +48,31 @@ test("an intentionally empty publication stays empty and corrupt snapshots are r
     assert.equal("internalReview" in p, false);
     assert.equal("internal_note" in p, false);
     assert.equal("before_data" in p, false);
+  }
+});
+
+test("MariaDB snapshots use a separate preview path and cache tag only when explicitly enabled", () => {
+  const keys = ["VERCEL_ENV", "MERLY_STORAGE", "MERLY_QA_SNAPSHOT", "MERLY_MARIA_CATALOG_URL"];
+  const previous = new Map(keys.map(key => [key, process.env[key]]));
+  try {
+    process.env.VERCEL_ENV = "preview";
+    process.env.MERLY_STORAGE = "mariadb";
+    process.env.MERLY_QA_SNAPSHOT = "1";
+    process.env.MERLY_MARIA_CATALOG_URL = "https://datos.merlyimport.com/api/merly_catalog_qa.php";
+    const qa = snapshot.catalogSnapshotTarget();
+    assert.equal(qa.qa, true);
+    assert.equal(new URL(qa.url).pathname, "/catalog/qa/published-v1.json");
+    assert.notEqual(qa.tag, snapshot.CATALOG_SNAPSHOT_TAG);
+    process.env.VERCEL_ENV = "production";
+    assert.equal(snapshot.catalogSnapshotTarget().qa, false);
+    assert.equal(snapshot.catalogSnapshotTarget().url, snapshot.CATALOG_SNAPSHOT_URL);
+    process.env.VERCEL_ENV = "preview";
+    process.env.MERLY_MARIA_CATALOG_URL = "https://datos.merlyimport.com/api/merly_catalog_prod.php";
+    assert.equal(snapshot.catalogSnapshotTarget().qa, false);
+  } finally {
+    for (const [key, value] of previous) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
   }
 });

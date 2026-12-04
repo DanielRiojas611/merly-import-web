@@ -213,6 +213,7 @@ export async function listProductHistory(id: string): Promise<ProductAuditEntry[
 }
 
 export async function restoreProductFromHistory(productId: string, auditId: number, actor = "admin") {
+  if (mariaEnabled()) return mariaAdmin<AdminProductInput>("restore", { id: productId, auditId, actor });
   const rows = await db().query(
     `SELECT after_data AS snapshot FROM product_audit_log WHERE id=$1 AND product_id=$2 LIMIT 1`,
     [auditId, productId],

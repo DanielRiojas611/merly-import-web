@@ -1,3 +1,4 @@
+import { mariaAdmin, mariaEnabled } from "./mariadb-client";
 import { neon } from "@neondatabase/serverless";
 import {
   getAdminProductsByIds,
@@ -33,7 +34,7 @@ function normalizedDraft(product: AdminProductInput): AdminProductInput {
 }
 
 export async function listProductDrafts(): Promise<ProductDraft[]> {
-  const rows = await db().query(`
+  const rows = mariaEnabled() ? await mariaAdmin<ProductDraft[]>("draftList") : await db().query(`
     SELECT id, payload, source, batch_id AS "batchId", updated_at AS "updatedAt"
     FROM product_drafts ORDER BY updated_at DESC, id
   `);
@@ -53,6 +54,10 @@ export async function upsertProductDrafts(
     const payload = normalizedDraft(product);
     return { id: payload.id, payload };
   });
+  if (mariaEnabled()) {
+    await mariaAdmin("draftUpsert", { drafts: rows.map(({ payload }) => payload), source, batchId });
+    return;
+  }
   await db().query(
     `INSERT INTO product_drafts (id, payload, source, batch_id)
      SELECT item.id, item.payload, $2, NULLIF($3, '')
@@ -65,11 +70,16 @@ export async function upsertProductDrafts(
 }
 
 export async function deleteProductDraft(id: string) {
+  if (mariaEnabled()) {
+    await mariaAdmin("draftDelete", { id });
+    return;
+  }
   await db().query(`DELETE FROM product_drafts WHERE id = $1`, [id]);
 }
 
 export async function publishProductDrafts(ids: string[], actor = "admin") {
   if (!ids.length) return [];
+  if (mariaEnabled()) return mariaAdmin<Array<{ id: string }>>("draftPublish", { ids, actor });
   const beforeRows = await getAdminProductsByIds(ids);
   const before = new Map(beforeRows.map((product) => [product.id, product]));
 

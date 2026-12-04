@@ -5,6 +5,20 @@ export const CATALOG_SNAPSHOT_TAG = "merly-published-catalog";
 export const CATALOG_SNAPSHOT_PATH = "catalog/published-v1.json";
 export const CATALOG_SNAPSHOT_URL = "https://02kovfmaet388lvm.public.blob.vercel-storage.com/catalog/published-v1.json";
 
+export function catalogSnapshotTarget() {
+  const qa = process.env.VERCEL_ENV === "preview" &&
+    process.env.MERLY_STORAGE === "mariadb" &&
+    process.env.MERLY_QA_SNAPSHOT === "1" &&
+    process.env.MERLY_MARIA_CATALOG_URL?.trim() === "https://datos.merlyimport.com/api/merly_catalog_qa.php";
+  const path = qa ? "catalog/qa/published-v1.json" : CATALOG_SNAPSHOT_PATH;
+  return {
+    qa,
+    path,
+    url: qa ? new URL(`/${path}`, CATALOG_SNAPSHOT_URL).href : CATALOG_SNAPSHOT_URL,
+    tag: qa ? `${CATALOG_SNAPSHOT_TAG}-qa` : CATALOG_SNAPSHOT_TAG,
+  };
+}
+
 export function validatePublishedCatalog(value: unknown): Product[] | null {
   if (!value || typeof value !== "object") return null;
   const products = (value as { products?: unknown }).products;
@@ -20,8 +34,9 @@ export function validatePublishedCatalog(value: unknown): Product[] | null {
 }
 
 export async function readPublishedCatalog(): Promise<Product[]> {
+  const target = catalogSnapshotTarget();
   try {
-    const response = await fetch(CATALOG_SNAPSHOT_URL, { next: { revalidate: 60, tags: [CATALOG_SNAPSHOT_TAG] }, signal: AbortSignal.timeout(4000) });
+    const response = await fetch(target.url, { next: { revalidate: 60, tags: [target.tag] }, signal: AbortSignal.timeout(4000) });
     if (response.ok) {
       const products = validatePublishedCatalog(await response.json());
       if (products) return products;

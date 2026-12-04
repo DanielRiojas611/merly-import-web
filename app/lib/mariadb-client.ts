@@ -39,6 +39,7 @@ export async function mariaAdmin<T>(action:string,params:Record<string,unknown>=
  const response=await fetch(url,{method:"POST",headers:{"X-Merly-Token":token,"Content-Type":"application/json"},body:JSON.stringify({...params,action}),cache:"no-store",redirect:"error",signal:AbortSignal.timeout(6000)});
  const body=await response.json();
  if(response.status===404 && body.code==="PRODUCT_NOT_FOUND") throw new Error("PRODUCT_NOT_FOUND");
+ if(response.status===404 && body.code==="AUDIT_SNAPSHOT_NOT_FOUND") throw new Error("AUDIT_SNAPSHOT_NOT_FOUND");
  if(!response.ok||body.ok!==true||body.environment!=="qa"||body.storage!=="mariadb"||!("data" in body)) throw new Error("MARIA_ADMIN_FAILED");
  return body.data as T;
 }
