@@ -161,6 +161,12 @@ function restoreProduct(mysqli $db, string $id, array $request): array {
  ]);
  return $after;
 }
+function siteRead(mysqli $db): array {
+ $banners=rows(query($db,"SELECT id,kicker,title,body,cta_label AS ctaLabel,cta_href AS ctaHref,theme,COALESCE(image_url,'') AS imageUrl,COALESCE(mobile_image_url,'') AS mobileImageUrl,is_active AS isActive,sort_order AS sortOrder FROM banners ORDER BY sort_order,id"));
+ foreach($banners as &$b){$b['isActive']=(bool)$b['isActive'];$b['sortOrder']=(int)$b['sortOrder'];}unset($b);
+ $setting=rows(query($db,'SELECT value FROM site_settings WHERE `key`=?','s',['homepage_content']))[0]??null;
+ return ['banners'=>$banners,'settings'=>$setting===null?null:json_decode($setting['value'],true,64,JSON_THROW_ON_ERROR)];
+}
 $db=null;
 try {
  if(($_SERVER['REQUEST_METHOD']??'')!=='POST')respond(405,['ok'=>false,'code'=>'METHOD_NOT_ALLOWED']);
@@ -174,13 +180,14 @@ try {
  $b=json_decode($raw,true,32,JSON_THROW_ON_ERROR);
  if(!is_array($b))respond(400,['ok'=>false,'code'=>'INVALID_REQUEST']);
  $action=$b['action']??'';
- if(!in_array($action,['list','get','history','active','restore','draftList','draftUpsert','draftDelete','draftPublish'],true))respond(400,['ok'=>false,'code'=>'INVALID_ACTION']);
+ if(!in_array($action,['list','get','history','active','restore','draftList','draftUpsert','draftDelete','draftPublish','siteRead'],true))respond(400,['ok'=>false,'code'=>'INVALID_ACTION']);
  $id=$b['id']??null;
  if(in_array($action,['get','history','active','restore','draftDelete'],true)&&!validId($id))respond(400,['ok'=>false,'code'=>'INVALID_ID']);
  mysqli_report(MYSQLI_REPORT_ERROR|MYSQLI_REPORT_STRICT);
  $db=new mysqli($cfg['host'],$cfg['username'],$cfg['password'],$cfg['database']);$db->set_charset('utf8mb4');$db->query("SET time_zone='+00:00'");
  $db->begin_transaction();
  if(str_starts_with($action,'draft')){$data=draftOperation($db,$action,$b);}
+ elseif($action==='siteRead'){$data=siteRead($db);}
  elseif($action==='list'){$data=products($db);}
  elseif($action==='get'){$data=products($db,$id)[0]??null;}
  elseif($action==='history'){
