@@ -14,7 +14,7 @@ export function catalogSnapshotTarget() {
   return {
     qa,
     path,
-    url: qa ? new URL(`/${path}`, CATALOG_SNAPSHOT_URL).href : CATALOG_SNAPSHOT_URL,
+    url: qa ? new URL(`/${path}`, "https://p2tfjs9ifdiuodlv.public.blob.vercel-storage.com").href : CATALOG_SNAPSHOT_URL,
     tag: qa ? `${CATALOG_SNAPSHOT_TAG}-qa` : CATALOG_SNAPSHOT_TAG,
   };
 }
