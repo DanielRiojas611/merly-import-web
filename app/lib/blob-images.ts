@@ -35,7 +35,7 @@ export async function persistAdminImage(
   const match = image.match(DATA_IMAGE_PATTERN);
   if (!match) return image;
 
-  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  const token = (process.env.VERCEL_ENV === "preview" ? process.env.MERLY_QA_BLOB_READ_WRITE_TOKEN : process.env.BLOB_READ_WRITE_TOKEN)?.trim();
   if (!token) throw new Error("BLOB_STORAGE_NOT_CONFIGURED");
 
   const contentType = match[1].toLowerCase();
