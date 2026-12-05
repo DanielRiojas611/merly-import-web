@@ -7,7 +7,8 @@ import { catalogSnapshotTarget } from "./published-catalog";
 export async function publishCatalogSnapshot() {
   const target = catalogSnapshotTarget();
   if (mariaEnabled() && !target.qa) throw new Error("MARIA_PUBLICATION_NOT_CERTIFIED");
-  const token = process.env.BLOB_READ_WRITE_TOKEN?.trim();
+  if (process.env.VERCEL_ENV === "preview" && !target.qa) throw new Error("PREVIEW_PUBLICATION_NOT_ISOLATED");
+  const token = (target.qa ? process.env.MERLY_QA_BLOB_READ_WRITE_TOKEN : process.env.BLOB_READ_WRITE_TOKEN)?.trim();
   if (!token) throw new Error("BLOB_STORAGE_NOT_CONFIGURED");
   for (let attempt = 0; attempt < 3; attempt++) {
     let etag: string | undefined;
