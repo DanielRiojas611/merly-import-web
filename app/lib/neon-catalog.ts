@@ -1,5 +1,5 @@
 import { mariaEnabled, mariaConfigured, readMariaCatalog, type MariaProduct } from "./mariadb-client";
-import { readPublishedCatalog } from "./published-catalog";
+import { readPublishedCatalog as readSnapshotCatalog } from "./published-catalog";
 import { neon } from "@neondatabase/serverless";
 import type { Product, ProductSalesUnit, ProductTier } from "../catalogo/products";
 import { comparableText, displayProductPresentation, isOwnBrand, isPublicProductComplete, normalizeBrand, publicProductBadge, publicProductImage } from "./product-utils";
@@ -97,6 +97,15 @@ async function getMariaPublishedCatalog():Promise<Product[]> {
  const products=rows.map(p=>mapRow({...p,image:p.imageUrl})).filter((p):p is Product=>Boolean(p));
  if(products.length!==rows.length) throw new Error("CATALOG_SNAPSHOT_INCOMPLETE");
  return products;
+}
+
+// Self-hosted QA reads the validated MariaDB catalog, never the remote Blob snapshot.
+async function readPublishedCatalog(): Promise<Product[]> {
+  if (process.env.MERLY_SELF_HOSTED === "1") {
+    if (!mariaEnabled() || !mariaConfigured()) throw new Error("MARIA_CONFIG_MISSING");
+    return getMariaPublishedCatalog();
+  }
+  return readSnapshotCatalog();
 }
 
 export function isCatalogDatabaseConfigured() { return mariaEnabled() ? mariaConfigured() : Boolean(process.env.DATABASE_URL?.trim()); }
