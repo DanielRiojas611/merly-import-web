@@ -5,6 +5,18 @@ import { getDatabasePublishedCatalog } from "./neon-catalog";
 import { catalogSnapshotTarget } from "./published-catalog";
 
 export async function publishCatalogSnapshot() {
+  if (process.env.MERLY_SELF_HOSTED === "1") {
+    if (!mariaEnabled()) throw new Error("MARIA_CONFIG_MISSING");
+    const products = await getDatabasePublishedCatalog();
+    if (new Set(products.map(p => p.id)).size !== products.length) throw new Error("CATALOG_SNAPSHOT_INCOMPLETE");
+    revalidateTag(catalogSnapshotTarget().tag, { expire: 0 });
+    for (const path of ["/", "/catalogo", "/productos", "/productos/[slug]", "/marcas/[slug]", "/mayorista/[slug]", "/sitemap.xml", "/api/catalogo"]) {
+      if (path.includes("[")) revalidatePath(path, "page");
+      else revalidatePath(path);
+    }
+    return products.length;
+  }
+
   const target = catalogSnapshotTarget();
   if (mariaEnabled() && !target.qa) throw new Error("MARIA_PUBLICATION_NOT_CERTIFIED");
   if (process.env.VERCEL_ENV === "preview" && !target.qa) throw new Error("PREVIEW_PUBLICATION_NOT_ISOLATED");
