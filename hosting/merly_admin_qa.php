@@ -16,6 +16,18 @@ function products(mysqli $db,?string $id=null,bool $lock=false): array {
 }
 function validId($v): bool {return is_string($v)&&preg_match('/^[a-z0-9][a-z0-9._-]{0,119}$/D',$v)===1;}
 function saveProductSnapshot(mysqli $db, string $id, array $snapshot, bool $exists): array {
+ // Historical audit records remain unchanged; resolve migrated assets on restore.
+ $image=$snapshot['imageUrl']??null;
+ if(is_string($image)&&str_contains($image,'.blob.vercel-storage.com/')){
+  $manifest=json_decode(file_get_contents('/home/usermerly/merly_private/images_qa_manifest.json'),true,512,JSON_THROW_ON_ERROR);
+  $item=$manifest[$image]??null;
+  $local=$item['local']??'';
+  if(!preg_match('~^/products/migrated/[a-f0-9]{64}\.(jpg|png|webp|gif|avif)$~D',$local))throw new InvalidArgumentException('IMAGE_MIGRATION_REQUIRED');
+  $file='/home/usermerly/merly-apps/merly-qa/public'.$local;
+  if(!is_file($file)||hash_file('sha256',$file)!==($item['sha256']??null))throw new InvalidArgumentException('IMAGE_INTEGRITY_FAILED');
+  $snapshot['imageUrl']=$local;
+ }
+
  if (!is_array($snapshot['tiers'] ?? null)) throw new InvalidArgumentException('INVALID_SNAPSHOT');
  $fields = [
   'brand' => ['brand', 's'], 'name' => ['name', 's'], 'description' => ['description', 's'],
