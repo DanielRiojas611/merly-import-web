@@ -6,6 +6,7 @@ import { withLeadOrigin } from "./lib/lead-origin";
 import { type CSSProperties, type FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import type { Product } from "./catalogo/products";
+import { productPath } from "./lib/product-seo";
 import type { CommercialRules } from "./lib/commercial-rules";
 import { BRAND_NAME, FACEBOOK_URL, LOGO_PATH, SITE_DOMAIN } from "./lib/brand";
 import { displayProductName, displayProductPresentation, productUnitLabel } from "./lib/product-utils";
@@ -24,8 +25,8 @@ const segmentOptions: Array<{ key: SegmentKey; label: string; note: string }> = 
 ];
 const categoryStories = [
   { kicker: "Higiene oral", title: "Productos de alta rotación", href: "/catalogo?buscar=crema+dental", image: siteAssets.categoryStories.oralCare, product: "/products/cutouts/promil-doctor-max-204g.png", theme: "oral" },
-  { kicker: "Cuidado personal", title: "Abastece tu mostrador", href: "/catalogo?filtro=higiene", image: siteAssets.categoryStories.pharmacies, product: "/products/cutouts/tonito-venditas-100-10-v12.png", theme: "pharmacy" },
-  { kicker: "Limpieza y hogar", title: "Productos para el día a día", href: "/catalogo?filtro=limpieza", image: siteAssets.categoryStories.cleaning, product: "/products/cutouts/merly-detergente.png", theme: "cleaning" },
+  { kicker: "Cuidado personal", title: "Abastece tu mostrador", href: "/mayorista/higiene", image: siteAssets.categoryStories.pharmacies, product: "/products/cutouts/tonito-venditas-100-10-v12.png", theme: "pharmacy" },
+  { kicker: "Limpieza y hogar", title: "Productos para el día a día", href: "/mayorista/limpieza", image: siteAssets.categoryStories.cleaning, product: "/products/cutouts/merly-detergente.png", theme: "cleaning" },
 ];
 
 function track(event: string, data: Record<string, string | number> = {}) {
@@ -47,7 +48,6 @@ function matchesSegment(product: Product, segment: SegmentKey) {
 }
 function ProductCard({ product }: { product: Product }) {
   const name = displayProductName(product.brand, product.name);
-  const search = new URLSearchParams({ buscar: [product.brand, name].filter(Boolean).join(" ") });
   const tiers = [...product.tiers].sort((a, b) => a.min - b.min);
   const base = !product.quoteOnly ? tiers[0] : undefined;
   const best = !product.quoteOnly ? tiers.at(-1) : undefined;
@@ -55,7 +55,7 @@ function ProductCard({ product }: { product: Product }) {
     <div className="home-product-art"><img src={product.image || PLACEHOLDER_IMAGE} alt={`${product.brand ? `${product.brand} ` : ""}${name}`} loading="lazy" decoding="async" onError={imageFallback} /></div>
     {product.brand ? <p>{product.brand}</p> : null}<h3>{name}</h3><small>{displayProductPresentation(product.presentation)}</small>
     {base ? <div className="home-price"><strong>S/ {base.price.toFixed(2)}</strong><span>por {productUnitLabel(product, 1).replace(/^1\s+/, "")}</span>{best && best.min > base.min ? <em>Desde S/ {best.price.toFixed(2)} llevando {productUnitLabel(product, best.min)}</em> : null}</div> : <div className="home-price pending"><span>Precio mayorista según volumen</span></div>}
-    <Link href={`/catalogo?${search}`} onClick={() => track("product_view", { product: `${product.brand} ${name}`.trim() })}>Cotizar <span>→</span></Link>
+    <Link href={productPath(product)} onClick={() => track("product_view", { product: `${product.brand} ${name}`.trim() })}>Ver ficha y cotizar <span>→</span></Link>
   </article>;
 }
 
