@@ -10,12 +10,17 @@ import "./catalog.css";
 import "./catalog-surgical.css";
 
 export const revalidate = 120;
-export const metadata: Metadata = {
+const catalogMetadata: Metadata = {
   title: "Catálogo mayorista",
   description: "Catálogo mayorista de higiene, limpieza y hogar para bodegas, boticas, distribuidores y empresas.",
   alternates: { canonical: "/catalogo" },
   openGraph: { title: "Catalogo mayorista | Merly Import", description: "Encuentra productos de alta rotacion y solicita una cotizacion por volumen.", url: "/catalogo", type: "website" },
 };
+export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
+  const params = await searchParams;
+  const filtered = Boolean(valueOf(params.buscar).trim() || valueOf(params.filtro).trim());
+  return { ...catalogMetadata, ...(filtered ? { robots: { index: false, follow: process.env.VERCEL_ENV === "production" } } : {}) };
+}
 function valueOf(value: string | string[] | undefined) { return Array.isArray(value) ? value[0] ?? "" : value ?? ""; }
 function cleanCategory(value: string) { return value.replace(/\s+/g, " ").trim().slice(0, 60); }
 function resolveFilter(value: string, categories: string[]): CatalogFilter {
