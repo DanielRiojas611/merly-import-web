@@ -53,6 +53,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      { source: "/:path*", has: [{ type: "host", value: "www.merlyimport.com" }], destination: "https://merlyimport.com/:path*", permanent: true },
       { source: "/wp-sitemap.xml", destination: "/sitemap.xml", permanent: true },
       { source: "/shop", destination: "/catalogo", permanent: true },
       { source: "/producto/:path*", destination: "/catalogo", permanent: true },

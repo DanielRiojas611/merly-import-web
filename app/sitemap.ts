@@ -7,8 +7,8 @@ import { siteUrl } from "./lib/site-url";
 
 function lastUpdated() {
   const configured = process.env.SITE_LAST_UPDATED_AT?.trim();
-  const parsed = configured ? new Date(configured) : new Date("2026-08-05T00:00:00.000Z");
-  return Number.isNaN(parsed.getTime()) ? new Date("2026-08-05T00:00:00.000Z") : parsed;
+  const parsed = configured ? new Date(configured) : undefined;
+  return parsed && !Number.isNaN(parsed.getTime()) ? parsed : undefined;
 }
 
 export const revalidate = 3600;
@@ -29,7 +29,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: new URL("/productos", base).toString(), lastModified: modified, changeFrequency: "weekly", priority: .8 },
     ...[...new Map(products.map((product) => [product.id, product])).values()].map((product) => ({
       url: new URL(productPath(product), base).toString(),
-      lastModified: modified,
       changeFrequency: "weekly" as const,
       priority: .7,
     })),
