@@ -1,6 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 
 import type { Metadata } from "next";
+import { cache } from "react";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import type { Product } from "../../catalogo/products";
@@ -25,7 +26,7 @@ export const revalidate = 120;
 
 type ProductPageProps = { params: Promise<{ slug: string }> };
 
-async function loadProduct(slug: string): Promise<Product | null> {
+const loadProduct = cache(async (slug: string): Promise<Product | null> => {
   const id = productIdFromSlug(slug);
   if (!id) return null;
   try {
@@ -34,7 +35,7 @@ async function loadProduct(slug: string): Promise<Product | null> {
     console.error("No se pudo cargar la ficha de producto", error);
     return null;
   }
-}
+});
 
 export async function generateMetadata({ params }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
@@ -120,10 +121,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
         <div className="product-detail-image"><img src={product.image} alt={fullName} width="640" height="640" /></div>
         <div className="product-detail-copy">
           <p className="products-eyebrow">{product.brand || "Producto mayorista"}</p>
-          <h1>{name}</h1>
+          <h1>{productSeoName(product)}</h1>
           <p className="product-detail-lead">{productPageSummary(product)}</p>
           <dl className="product-facts">
             <div><dt>Presentación</dt><dd>{product.presentation}</dd></div>
+            <div><dt>Código de producto</dt><dd>{product.id.toUpperCase()}</dd></div>
             <div><dt>Categoría</dt><dd>{product.category}</dd></div>
             <div><dt>Modalidad</dt><dd>Venta mayorista y cotización por volumen</dd></div>
             <div><dt>Cobertura</dt><dd>Lima y envíos a todo el Perú</dd></div>
