@@ -24,7 +24,8 @@ test("product routes remain descriptive and resolve to controlled ids", async ()
 test("product detail pages use the existing quote cart", async () => {
   const detail = await readText("app/productos/[slug]/page.tsx");
   const button = await readText("app/productos/[slug]/ProductQuoteButton.tsx");
-  assert.match(detail, /"@type": "Product"/);
+  assert.match(detail, /"@type": "ItemPage"/);
+  assert.doesNotMatch(detail, /"@type": "(Product|Offer)"/);
   assert.match(detail, /ProductQuoteButton/);
   assert.match(button, /merly-catalog-cart-v2/);
   assert.match(button, /router\.push\(`\/catalogo\?buscar=/);

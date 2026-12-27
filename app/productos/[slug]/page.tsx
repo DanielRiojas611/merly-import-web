@@ -83,17 +83,15 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const whatsapp = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hola, quiero cotizar ${fullName}.`)}`;
   const structuredData = {
     "@context": "https://schema.org",
-    "@type": "Product",
-    "@id": `${canonical}#producto`,
+    "@type": "ItemPage",
+    "@id": `${canonical}#ficha`,
     name: productSeoName(product),
     image: [image],
     description,
-    sku: product.id,
-    category: product.category,
+    identifier: product.id,
     url: canonical,
-    brand: product.brand ? { "@type": "Brand", name: product.brand } : undefined,
+    about: { "@type": "Thing", name: fullName },
     audience: { "@type": "BusinessAudience", audienceType: "Mayoristas, distribuidores y comercios" },
-    additionalProperty: [{ "@type": "PropertyValue", name: "Presentación mayorista", value: product.presentation }],
   };
 
   const breadcrumbs = {
